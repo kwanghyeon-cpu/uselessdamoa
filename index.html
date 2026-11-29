@@ -19,9 +19,9 @@
 </script>
 <script type="module">
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-  import { getFirestore, doc, getDoc, collection, query, where, onSnapshot, setDoc, deleteDoc, getCountFromServer, increment, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+  import { getFirestore, doc, getDoc, collection, query, where, onSnapshot, setDoc, deleteDoc, getCountFromServer, getAggregateFromServer, sum, increment, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
   const app = initializeApp({"apiKey":"AIzaSyBs3l3QzvhPfrusgetIvL4YbmrgV05t3Qs","authDomain":"uselessdamoa.firebaseapp.com","projectId":"uselessdamoa","storageBucket":"uselessdamoa.firebasestorage.app","messagingSenderId":"351461403017","appId":"1:351461403017:web:82a3c4a26165b130fbd958"});
-  window.FB = { db: getFirestore(app), doc, getDoc, collection, query, where, onSnapshot, setDoc, deleteDoc, getCountFromServer, increment, serverTimestamp, Timestamp };
+  window.FB = { db: getFirestore(app), doc, getDoc, collection, query, where, onSnapshot, setDoc, deleteDoc, getCountFromServer, getAggregateFromServer, sum, increment, serverTimestamp, Timestamp };
   window.dispatchEvent(new Event('fb-ready'));
 </script>
 </head>
@@ -394,20 +394,37 @@ function firebaseShared(){
     setTimeout(() => res(!!window.FB), 10000);
   });
   const ref = id => window.FB.doc(window.FB.db, 'counters', id);
-  let lastServer=null, sent=0, liveRef=null;
+  let lastServer=null, sent=0, liveRef=null, singleOnly=false;
   return {
     ready, countLabel:'앱과 함께 세는 전 세계 실시간 집계', bestLabel:'세계 기록',
-    watchCount(cb, err){ const F=window.FB; return F.onSnapshot(ref('button'), {includeMetadataChanges:true}, s => {
-      const c=Number(s.get('count'))||0, online=!s.metadata.fromCache; let moved=false;
-      if(online && !s.metadata.hasPendingWrites){ if(lastServer!=null && c-lastServer>sent) moved=true; lastServer=c; sent=0; }
-      cb(c, moved, online); }, err); },
+    // Since 1.2.0 the count is sharded: total = the single doc (older apps still write it) + counters/button/shards/0..9.
+    // Reported only once both listeners have answered, so late shards don't look like someone else pressing.
+    watchCount(cb, err){ const F=window.FB; let base=null, shards=null, shardOk=true;
+      const emit=()=>{ if(!base || !shards) return; const c=base.c+shards.c, online=base.online, settled=base.settled&&shards.settled; let moved=false;
+        if(settled){ if(lastServer!=null && c-lastServer>sent) moved=true; lastServer=c; sent=0; }
+        cb(c, moved, online); };
+      const u1=F.onSnapshot(ref('button'), {includeMetadataChanges:true}, s => { const online=!s.metadata.fromCache;
+        base={c:Number(s.get('count'))||0, online, settled:online && !s.metadata.hasPendingWrites}; emit(); }, err);
+      const u2=F.onSnapshot(F.collection(F.db,'counters','button','shards'), {includeMetadataChanges:true}, q => {
+        let c=0; q.forEach(d => { c+=Number(d.get('count'))||0; }); shards={c, settled:!q.metadata.fromCache && !q.metadata.hasPendingWrites}; emit(); },
+        () => { shards={c:0, settled:true}; emit(); });
+      return () => { u1(); u2(); }; },
     // Atomic increments of at most 50 each (firestore.rules allows no more).
     // The daily doc is written separately, so a refused daily write never blocks the all-time count.
-    async add(n){ const F=window.FB; while(n>0){ const k=Math.min(50,n); n-=k; sent+=k; const data={count:F.increment(k), at:F.serverTimestamp()};
-      F.setDoc(F.doc(F.db,'daily',utcDay()), data, {merge:true}).catch(()=>{});
-      await F.setDoc(ref('button'), data, {merge:true}); } },
+    // Each batch goes to a random shard; if the shard rules aren't deployed yet, a refused write falls back to the single doc.
+    async add(n){ const F=window.FB;
+      const put=(single, shard, data) => singleOnly ? F.setDoc(single, data, {merge:true})
+        : F.setDoc(F.doc(single,'shards',shard), data, {merge:true}).catch(e => { if(e && e.code==='permission-denied'){ singleOnly=true; return F.setDoc(single, data, {merge:true}); } throw e; });
+      while(n>0){ const k=Math.min(50,n); n-=k; sent+=k; const data={count:F.increment(k), at:F.serverTimestamp()}, shard=String(Math.floor(Math.random()*10));
+      put(F.doc(F.db,'daily',utcDay()), shard, data).catch(()=>{});
+      await put(ref('button'), shard, data); } },
     // Polled every 30 s instead of listened to: a listener costs a read for every press anywhere.
-    watchToday(cb){ const F=window.FB; const get=()=>F.getDoc(F.doc(F.db,'daily',utcDay())).then(s => cb(Number(s.get('count'))||0)).catch(()=>{}); get(); const iv=setInterval(get,30000); return () => clearInterval(iv); },
+    // Single doc + one sum() aggregation over its shards: two reads per poll.
+    watchToday(cb){ const F=window.FB; const get=async()=>{ const d=F.doc(F.db,'daily',utcDay());
+      const base=Number((await F.getDoc(d)).get('count'))||0;
+      let sh=0; try{ sh=Number((await F.getAggregateFromServer(F.collection(d,'shards'), {n:F.sum('count')})).data().n)||0; }catch(e){}
+      cb(base+sh); };
+      const run=()=>get().catch(()=>{}); run(); const iv=setInterval(run,30000); return () => clearInterval(iv); },
     liveJoin(){ const F=window.FB; liveRef=F.doc(F.collection(F.db,'live')); return F.setDoc(liveRef, {at:F.serverTimestamp()}); },
     liveBeat(){ const F=window.FB; return liveRef && F.setDoc(liveRef, {at:F.serverTimestamp()}); },
     liveLeave(){ const F=window.FB; const r=liveRef; liveRef=null; return r && F.deleteDoc(r); },
