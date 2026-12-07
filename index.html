@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14171B">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="돌멩이 키우기, 아무 일도 없는 버튼, 정확도 0% 운세까지. 쓸모없지만 자꾸 열게 되는 기능 10종 세트.">
 <meta property="og:title" content="쓸모없음 다모아">
 <meta property="og:description" content="돌멩이 키우기, 아무 일도 없는 버튼, 정확도 0% 운세까지. 쓸모없지만 자꾸 열게 되는 기능 10종 세트.">
@@ -31,18 +33,13 @@
 <style>
 /* Layout: one phone-width column that always fits the screen height. Each screen is one page;
    only lists (logs, collections) scroll inside their own card. Mirrors the Android app. */
+/* Always dark, whatever the device or host page theme (user's request, 2026-12-07). Same colours as the app's Theme.kt. */
 :root{
-  --bg:#E6EAEE; --surface:#FFFFFF; --ink:#1C2128; --muted:#677180; --line:#D2D8DE;
-  --accent:#FFCF33; --accent-ink:#1C2128; --moss:#5E8C4A; --stone:#9AA0A6;
+  --bg:#14171B; --surface:#1F242A; --ink:#ECEFF2; --muted:#98A1AC; --line:#323941;
+  --accent:#FFCF33; --accent-ink:#1C2128; --moss:#7FB069; --stone:#7D838A; color-scheme:dark;
   --f-body:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
   --f-mono:ui-monospace,"SF Mono",Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#14171B; --surface:#1F242A; --ink:#ECEFF2; --muted:#98A1AC; --line:#323941;
-  --accent:#FFCF33; --accent-ink:#1C2128; --moss:#7FB069; --stone:#7D838A; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#14171B; --surface:#1F242A; --ink:#ECEFF2; --muted:#98A1AC; --line:#323941;
-  --accent:#FFCF33; --accent-ink:#1C2128; --moss:#7FB069; --stone:#7D838A; color-scheme:dark}
 
 *{box-sizing:border-box}
 html,body{height:100%}
