@@ -271,6 +271,7 @@ function holidayAt(t){ const d=dayAt(t), mo=d.getMonth()+1, dd=d.getDate(); retu
 function recapSeason(){ const d=dayAt(), mo=d.getMonth()+1, dd=d.getDate(); return (mo===12&&dd>=15)||(mo===1&&dd<=14); }
 function thisYear(){ return dayAt().getFullYear(); }
 function dateKey(t){ const d=t==null?dayAt():new Date(t); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function josaObj(w){ const c=w.charCodeAt(w.length-1); return w+((c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28)?"을":"를"); }
 function fmtDur(ms){ const s=Math.floor(ms/1000); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`; }
 let toastT;
 function toast(msg){ const el=$('#toast'); el.textContent=msg; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2400); }
@@ -873,14 +874,14 @@ function drawArcadeButton(ctx,S,press){
 
 /* ================= 3. fortune ================= */
 const F_ITEMS=['냉장고','왼쪽 양말','천장','리모컨','숟가락','신발 끈','창문','물컵','휴대폰 충전기','편의점 간판'];
-const F_ACTS=['쳐다볼','떠올릴','괜히 만질','두 번 확인할','속으로 칭찬할','찾아 헤맬'];
+const F_ACTS=['쳐다볼','떠올릴','괜히 만질','다시 확인할','속으로 칭찬할','찾아 헤맬'];
 const F_LUCKY=[['행운의 숫자',r=>(r()*1000).toFixed(2)],['행운의 방향',r=>pick(r,['북북서쪽 약간 위','등 뒤','오른쪽 45도','바닥 쪽','어제 앉았던 자리 방향'])],['행운의 소리',r=>pick(r,['전자레인지 띵','지퍼 올리는 소리','먼 곳의 오토바이','냉장고 웅웅','종이 넘기는 소리'])],['행운의 모양',r=>pick(r,['약간 찌그러진 동그라미','삼각김밥','구름 비슷한 것','네모인데 모서리가 둥근 것'])]];
 const F_WARN=['오늘은 계단을 한 칸씩 오르는 것이 좋습니다. 원래 그렇게 오릅니다.','정오 무렵 하품이 나올 수 있습니다. 막을 방법은 없습니다.','누군가 당신 이름을 부를 수도, 안 부를 수도 있습니다.','오늘 마시는 물은 대체로 물맛일 것입니다.','오후에 조금 배고플 예정입니다.','양말 한 짝의 행방이 묘연해질 수 있습니다.'];
 const FACTS=['문어는 심장이 3개입니다.','식물학적으로 바나나는 베리(장과)이고, 딸기는 아닙니다.','웜뱃은 정육면체 모양의 똥을 쌉니다.','플라밍고가 분홍색인 이유는 먹이 속 색소 때문입니다.','금성은 하루(자전)가 1년(공전)보다 깁니다.','에펠탑은 여름에 열팽창으로 몇 cm 더 높아집니다.','나무늘보는 숨을 40분 가까이 참을 수 있습니다.','해달은 잠잘 때 떠내려가지 않도록 서로 손을 잡기도 합니다.','꿀은 제대로 보관하면 아주 오랫동안 상하지 않습니다.'];
 function makeFortune(key){ const r=rng(hash(key+':'+install)); const item=pick(r,F_ITEMS), act=pick(r,F_ACTS), times=Math.floor(r()*9)+2, p=(r()*60+20).toFixed(1); const [lk,lf]=pick(r,F_LUCKY);
   // The key is the day, so a fortune in the book keeps its holiday touch when looked at later.
   const md=String(key).slice(5), plain=pick(r,F_WARN);
-  const main = md==='01-01' ? `새해 첫 운세입니다. 당신은 올해 ${item}을(를) 약 ${fmt(times*365)}번 ${act} 확률이 ${p}%입니다.` : `당신은 오늘 ${item}을(를) ${times}번 ${act} 확률이 ${p}%입니다.`;
+  const main = md==='01-01' ? `새해 첫 운세입니다. 당신은 올해 ${josaObj(item)} 약 ${fmt(times*365)}번 ${act} 확률이 ${p}%입니다.` : `당신은 오늘 ${josaObj(item)} ${times}번 ${act} 확률이 ${p}%입니다.`;
   const warn = md==='12-24'||md==='12-25' ? '오늘 산타가 올 확률은 계산하지 않았습니다.' : md==='12-31' ? '오늘이 지나면 올해 운세는 더 나오지 않습니다. 내년 것은 내일 나옵니다.' : plain;
   return {main, lucky:`${lk}: ${lf(r)}`, warn, fact:pick(r,FACTS)}; }
 function fortune(root){
